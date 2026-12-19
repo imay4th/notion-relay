@@ -30,6 +30,7 @@
     "reading": "reading-8e6ac26535b2431c9cf7a235",
     "expense": "expense-aadf0a3177a5850d5d92ae15",
   };
+  const SIGNAL = "https://notion-relay-signal.vercel.app/api/signal";
   const q = new URLSearchParams(location.search);
   const p = (q.get("p") || "").toLowerCase();
   const TOPIC = TOPICS[q.get("t") || ""];
@@ -38,9 +39,12 @@
     m.textContent = "リンクが正しくありません";
   } else {
     const back = q.get("back") === "web" ? "https://www.notion.so/" + p : "notion://www.notion.so/" + p;
-    fetch("https://ntfy.sh/" + TOPIC + "/publish?message=page-" + p)
-      .then(r => {
-        if (!r.ok) throw new Error(r.status);
+    // 2026-12-16 から ntfy.sh は他サイトのページからの publish を 403 で拒む（https://blog.ntfy.sh/2026/12/16/abuse-cross-site-publishing/）。
+    // そこで自前の送信口（Vercel）を呼び、サーバー側から ntfy に送ってもらう。宛先は送信口が t から引く
+    fetch(SIGNAL + "?t=" + encodeURIComponent(q.get("t") || "") + "&p=" + p, { cache: "no-store" })
+      .then(r => r.json())
+      .then(j => {
+        if (!j.ok) throw new Error(j.status || "ng");
         m.textContent = "受け付けました";
         const a = document.createElement("a");
         a.href = back;
